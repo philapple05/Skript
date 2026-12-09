@@ -36,7 +36,7 @@ import org.jetbrains.annotations.UnknownNullability;
 @Example("unequip player's armor")
 @Since({"1.0", "2.7 (multiple entities, unequip)"})
 public class EffEquip extends Effect {
-	private static final EquipmentSlot WEARABLE_SLOTS[] = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.BODY, EquipmentSlot.SADDLE};
+	private static final EquipmentSlot[] WEARABLE_SLOTS = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.BODY, EquipmentSlot.SADDLE};
 	private static final ItemType CHEST = new ItemType(Material.CHEST);
 
 	static {
@@ -72,13 +72,15 @@ public class EffEquip extends Effect {
 	@Override
 	protected void execute(Event event) {
 		ItemType[] itemTypes;
-		boolean unequipHelmet = false;
+		EntityEquipment equipment;
 		if (this.itemTypes == null) {
 			for (LivingEntity entity : entities.getArray(event)) {
-				EntityEquipment equipment = entity.getEquipment();
-				for (EquipmentSlot slot : WEARABLE_SLOTS) {
-					if (entity.canUseEquipmentSlot(slot)) {
-						equipment.setItem(slot, null);
+				equipment = entity.getEquipment();
+				if (equipment != null) {
+					for (EquipmentSlot slot : WEARABLE_SLOTS) {
+						if (entity.canUseEquipmentSlot(slot)) {
+							equipment.setItem(slot, null);
+						}
 					}
 				}
 			}
@@ -98,7 +100,7 @@ public class EffEquip extends Effect {
 				continue;
 			}
 
-			EntityEquipment equipment = entity.getEquipment();
+			equipment = entity.getEquipment();
 			if (equipment == null)
 				continue;
 			for (ItemType itemType : itemTypes) {
@@ -111,9 +113,6 @@ public class EffEquip extends Effect {
 						// Apply all other items to head, as all items will appear on a player's head
 						equipment.setHelmet(equip ? stack : null);
 					}
-				}
-				if (unequipHelmet) { // Since players can wear any helmet, itemTypes won't have the item in the array every time
-					equipment.setHelmet(null);
 				}
 			}
 			if (entity instanceof Player player) {
