@@ -1,6 +1,7 @@
 package ch.njol.skript.effects;
 
 import ch.njol.skript.Skript;
+import ch.njol.skript.aliases.ItemData;
 import ch.njol.skript.aliases.ItemType;
 import ch.njol.skript.bukkitutil.PlayerUtils;
 import ch.njol.skript.doc.Description;
@@ -44,7 +45,7 @@ import org.jetbrains.annotations.UnknownNullability;
 @Since({"1.0", "2.7 (multiple entities, unequip)"})
 public class EffEquip extends Effect {
 
-	private static final ItemType CHESTPLATE = new ItemType(Tag.ITEMS_CHEST_ARMOR);
+	private static final ItemType CHESTPLATE;
 	private static final ItemType LEGGINGS = new ItemType(Tag.ITEMS_LEG_ARMOR);
 	private static final ItemType BOOTS = new ItemType(Tag.ITEMS_FOOT_ARMOR);
 	private static final ItemType CARPET = new ItemType(Tag.WOOL_CARPETS);
@@ -53,6 +54,11 @@ public class EffEquip extends Effect {
 	private static final ItemType SADDLE = new ItemType(Material.SADDLE);
 	private static final ItemType CHEST = new ItemType(Material.CHEST);
 	private static final ItemType HAPPY_GHAST_HARNESS;
+
+	static {
+		CHESTPLATE = new ItemType(Tag.ITEMS_CHEST_ARMOR);
+		CHESTPLATE.add(new ItemData(Material.ELYTRA));
+	}
 
 	private static final Class<?> HAPPY_GHAST_CLASS;
 
