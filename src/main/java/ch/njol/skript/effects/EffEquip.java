@@ -108,15 +108,17 @@ public class EffEquip extends Effect {
 					ItemStack stack = item.getStack();
 					if (stack != null && stack.getData(DataComponentTypes.EQUIPPABLE) instanceof Equippable equippableComponent) {
 						EquipmentSlot slot = equippableComponent.slot();
-						equipment.setItem(slot, (equip && entity.canUseEquipmentSlot(slot)) ? stack : null);
-					} else {
-						// Apply all other items to head, as all items will appear on a player's head
-						equipment.setHelmet(equip ? stack : null);
+						if (entity.canUseEquipmentSlot(slot)) {
+							equipment.setItem(slot, equip ? stack : null);
+						} else {
+							// Apply all other items to head, as all items will appear on a player's head
+							equipment.setHelmet(equip ? stack : null);
+						}
 					}
 				}
-			}
-			if (entity instanceof Player player) {
-				PlayerUtils.updateInventory(player);
+				if (entity instanceof Player player) {
+					PlayerUtils.updateInventory(player);
+				}
 			}
 		}
 	}
