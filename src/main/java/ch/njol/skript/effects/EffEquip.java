@@ -14,14 +14,12 @@ import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.util.Kleenean;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.Equippable;
+import io.papermc.paper.registry.set.RegistryKeySet;
 import org.bukkit.Material;
-import org.bukkit.entity.ChestedHorse;
-import org.bukkit.entity.LivingEntity;
-import org.bukkit.entity.Player;
+import org.bukkit.Tag;
+import org.bukkit.entity.*;
 import org.bukkit.event.Event;
-import org.bukkit.inventory.EntityEquipment;
-import org.bukkit.inventory.EquipmentSlot;
-import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.*;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.UnknownNullability;
 
@@ -36,15 +34,46 @@ import org.jetbrains.annotations.UnknownNullability;
 @Example("unequip player's armor")
 @Since({"1.0", "2.7 (multiple entities, unequip)"})
 public class EffEquip extends Effect {
-	private static final EquipmentSlot[] WEARABLE_SLOTS = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.BODY, EquipmentSlot.SADDLE};
+
+	private static final ItemType LEGGINGS = new ItemType(Tag.ITEMS_LEG_ARMOR);
+	private static final ItemType BOOTS = new ItemType(Tag.ITEMS_FOOT_ARMOR);
+	private static final ItemType CARPET = new ItemType(Tag.WOOL_CARPETS);
+	private static final ItemType WOLF_ARMOR = new ItemType(Material.WOLF_ARMOR);
+	private static final ItemType HORSE_ARMOR = new ItemType(Material.LEATHER_HORSE_ARMOR, Material.IRON_HORSE_ARMOR, Material.GOLDEN_HORSE_ARMOR, Material.DIAMOND_HORSE_ARMOR);
+	private static final ItemType SADDLE = new ItemType(Material.SADDLE);
 	private static final ItemType CHEST = new ItemType(Material.CHEST);
+	private static final ItemType HAPPY_GHAST_HARNESS;
+
+	private static final ItemType CHESTPLATE;
+	static {
+		CHESTPLATE = new ItemType(Tag.ITEMS_CHEST_ARMOR);
+		CHESTPLATE.add(new ItemData(Material.ELYTRA));
+	}
+
+	private static final Class<?> HAPPY_GHAST_CLASS;
 
 	static {
+		// added in 1.21.6
+		if (Skript.fieldExists(Tag.class, "ITEMS_HARNESSES")) {
+			HAPPY_GHAST_HARNESS = new ItemType(Tag.ITEMS_HARNESSES);
+			try {
+				HAPPY_GHAST_CLASS = Class.forName("org.bukkit.entity.HappyGhast");
+			} catch (ClassNotFoundException e) {
+				throw new RuntimeException(e);
+			}
+		} else {
+			HAPPY_GHAST_HARNESS = new ItemType();
+			HAPPY_GHAST_CLASS = null;
+		}
+	}
+
+	private static final ItemType[] ALL_EQUIPMENT = new ItemType[] {CHESTPLATE, LEGGINGS, BOOTS, HORSE_ARMOR, SADDLE, CHEST, CARPET, WOLF_ARMOR, HAPPY_GHAST_HARNESS};
+	static {
 		Skript.registerEffect(EffEquip.class,
-				"equip [%livingentities%] with %itemtypes%",
-				"make %livingentities% wear %itemtypes%",
-				"unequip %itemtypes% [from %livingentities%]",
-				"unequip %livingentities%'[s] (armo[u]r|equipment)");
+			"equip [%livingentities%] with %itemtypes%",
+			"make %livingentities% wear %itemtypes%",
+			"unequip %itemtypes% [from %livingentities%]",
+			"unequip %livingentities%'[s] (armo[u]r|equipment)");
 	}
 
 	private Expression<LivingEntity> entities;
@@ -72,54 +101,39 @@ public class EffEquip extends Effect {
 	@Override
 	protected void execute(Event event) {
 		ItemType[] itemTypes;
-		EntityEquipment equipment;
-		if (this.itemTypes == null) {
-			for (LivingEntity entity : entities.getArray(event)) {
-				equipment = entity.getEquipment();
-				if (equipment != null) {
-					for (EquipmentSlot slot : WEARABLE_SLOTS) {
-						if (entity.canUseEquipmentSlot(slot)) {
-							equipment.setItem(slot, null);
-						}
-					}
-				}
-			}
-			return;
+		boolean unequipHelmet = false;
+		if (this.itemTypes != null) {
+			itemTypes = this.itemTypes.getArray(event);
+		} else {
+			itemTypes = ALL_EQUIPMENT;
+			unequipHelmet = true;
 		}
+		for (ItemType itemType : itemTypes) {
+			for (ItemStack item : itemType.getAll()) {
+				if (item != null && item.getData(DataComponentTypes.EQUIPPABLE) instanceof Equippable equippableComponent) {
+					EquipmentSlot slot = equippableComponent.slot();
+					RegistryKeySet<EntityType> allowedEntities = equippableComponent.allowedEntities();
+					for (LivingEntity entity : entities.getArray(event)) {
+						EntityEquipment equipment = entity.getEquipment();
+						if (equipment == null)
+							continue;
+						if (allowedEntities != null && allowedEntities.contains(entity.getType())) {
 
-		itemTypes = this.itemTypes.getArray(event);
-		for (LivingEntity entity : entities.getArray(event)) {
-			if (entity instanceof ChestedHorse chestedHorse) { // a Donkey, Mule, Llama or TraderLlama. NOT a Horse
-				for (ItemType itemType : itemTypes) {
-					for (ItemData item : itemType) {
-						if (CHEST.isOfType(item)) {
-							chestedHorse.setCarryingChest(equip);
-						}
-					}
-				}
-				continue;
-			}
-
-			equipment = entity.getEquipment();
-			if (equipment == null)
-				continue;
-			for (ItemType itemType : itemTypes) {
-				for (ItemData item : itemType) {
-					ItemStack stack = item.getStack();
-					if (stack != null && stack.getData(DataComponentTypes.EQUIPPABLE) instanceof Equippable equippableComponent) {
-						EquipmentSlot slot = equippableComponent.slot();
-						if (entity.canUseEquipmentSlot(slot)) {
-							equipment.setItem(slot, equip ? stack : null);
+						} else if () {
+							equipment.setItem(slot, equip ? item : null);
 						} else {
 							// Apply all other items to head, as all items will appear on a player's head
-							equipment.setHelmet(equip ? stack : null);
+							equipment.setHelmet(equip ? item : null);
 						}
 					}
 				}
-				if (entity instanceof Player player) {
-					PlayerUtils.updateInventory(player);
+					if (unequipHelmet) { // Since players can wear any helmet, itemTypes won't have the item in the array every time
+						equipment.setHelmet(null);
+					}
 				}
-			}
+				if (entity instanceof Player player)
+					PlayerUtils.updateInventory(player);
+		}
 		}
 	}
 
